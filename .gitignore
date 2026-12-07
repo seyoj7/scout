@@ -1,4 +1,5 @@
 __pycache__/
+.venv/
 alert_state.json
 .env
 commands.txt

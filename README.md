@@ -12,14 +12,20 @@ Scout is a small Python command-line tool for viewing cryptocurrency candles and
 ## Requirements
 
 - Python 3.10 or newer (the code uses modern type annotations and `str.removesuffix`).
-- Dependencies listed in `requirements.txt` (currently Matplotlib).
+- Dependencies listed in `requirements.txt` (Matplotlib and timezone data on Windows).
 - Internet access to query the exchange API and, for alerts, the Telegram Bot API.
 
-Install the dependency:
+Create a virtual environment and install the dependencies (Windows PowerShell):
 
-```bash
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
+
+Activate the environment in each new terminal before running the commands below.
+You can also run `.\.venv\Scripts\python.exe` directly without activation.
+In VS Code, select `.venv\Scripts\python.exe` as the Python interpreter.
 
 ## View a chart
 
