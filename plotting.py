@@ -7,26 +7,44 @@ from zoneinfo import ZoneInfo
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+from matplotlib import RcParams
+from matplotlib.axes import Axes
 from matplotlib.collections import LineCollection, PolyCollection
+from matplotlib.figure import Figure
 
+from chart_interactions import ChartInteractions
 from data_fetch import fetch_candles
 from indicators import simple_moving_average
 
 IST = ZoneInfo("Asia/Kolkata")
 
+DARK_THEME = RcParams(
+    {
+        "figure.facecolor": "#131722",
+        "axes.facecolor": "#181c27",
+        "axes.edgecolor": "#363a45",
+        "text.color": "#d1d4dc",
+        "xtick.color": "#d1d4dc",
+        "ytick.color": "#d1d4dc",
+        "grid.color": "#787b86",
+        "legend.facecolor": "#181c27",
+        "legend.edgecolor": "#363a45",
+        "savefig.facecolor": "auto",
+    }
+)
 
-def plot_candles(
+
+def _draw_candles(
+    ax: Axes,
     candles: list[dict],
     symbol: str,
     exchange: str,
     interval: str,
-    output: str | None = None,
 ) -> None:
     times = [datetime.fromtimestamp(candle["time"], tz=IST) for candle in candles]
     x_values = mdates.date2num(times)
     spacing = (x_values[-1] - x_values[0]) / max(len(x_values) - 1, 1)
     candle_width = spacing * 0.7
-    fig, ax = plt.subplots(figsize=(14, 7))
     wick_segments: dict[str, list[list[tuple[float, float]]]] = {}
     doji_segments: dict[str, list[list[tuple[float, float]]]] = {}
     body_vertices: dict[str, list[list[tuple[float, float]]]] = {}
@@ -105,14 +123,55 @@ def plot_candles(
     ax.format_ydata = lambda y: f"{y:,.2f}"
     ax.grid(True, alpha=0.2)
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d-%b-%y", tz=IST))
-    fig.autofmt_xdate(rotation=0, ha="center")
-    fig.tight_layout()
-    if output:
-        fig.savefig(output, dpi=160, bbox_inches="tight")
-        print(f"Saved chart to {output}")
-        plt.close(fig)
-    else:
-        plt.show()
+    ax.tick_params(axis="x", labelrotation=0)
+
+
+def plot_candles(
+    candles: list[dict],
+    symbol: str,
+    exchange: str,
+    interval: str,
+    output: str | None = None,
+) -> None:
+    plot_timeframes([(interval, candles)], symbol, exchange, output)
+
+
+def plot_timeframes(
+    timeframes: list[tuple[str, list[dict]]],
+    symbol: str,
+    exchange: str,
+    output: str | None = None,
+) -> None:
+    """Display timeframe panels or save them together as one image."""
+    with plt.style.context("dark_background"), plt.rc_context(DARK_THEME):
+        fig, axes = _create_figure(len(timeframes))
+        for ax, (interval, candles) in zip(axes, timeframes):
+            _draw_candles(ax, candles, symbol, exchange, interval)
+        fig.tight_layout()
+        if output:
+            fig.savefig(output, dpi=160, bbox_inches="tight")
+            print(f"Saved chart to {output}")
+            plt.close(fig)
+        else:
+            ChartInteractions(fig, axes)
+            plt.show()
+
+
+def _create_figure(count: int) -> tuple[Figure, list[Axes]]:
+    """Stack charts in pairs, letting an unpaired final chart fill its column."""
+    rows, columns = min(count, 2), (count + 1) // 2
+    figsize = (14, 7 if count == 1 else 10) if count <= 2 else (7 * columns, 10)
+    fig = plt.figure(figsize=figsize)
+    grid = fig.add_gridspec(rows, columns)
+    axes: list[Axes] = []
+    for index in range(count):
+        # Fill each column top to bottom. An unpaired chart fills its column.
+        if count % 2 and index == count - 1:
+            ax = fig.add_subplot(grid[:, index // 2])
+        else:
+            ax = fig.add_subplot(grid[index % 2, index // 2])
+        axes.append(ax)
+    return fig, axes
 
 
 def main() -> int:
@@ -126,7 +185,8 @@ def main() -> int:
         help="Market symbol, e.g. BTCUSDT, ETHUSDT, SOLUSDT",
     )
     parser.add_argument(
-        "--interval", default="1d", help="Candle interval, e.g. 5m, 15m, 1h, 1d"
+        "--interval", nargs="+", default=["1d"],
+        help="One or more candle intervals, e.g. --interval 4h 1h",
     )
     parser.add_argument(
         "--limit", type=int, default=1000, help="Number of candles to display (default: 1000)"
@@ -140,20 +200,24 @@ def main() -> int:
         parser.error("--limit must be at least 1")
     try:
         symbol = args.symbol.upper()
-        candles = fetch_candles(args.exchange, symbol, args.interval, args.limit)
+        timeframes = []
+        for interval in dict.fromkeys(args.interval):
+            candles = fetch_candles(args.exchange, symbol, interval, args.limit)
+            if not candles:
+                raise ValueError(f"No candles returned for {symbol} ({interval})")
+            timeframes.append((interval, candles))
+            print(
+                f"Loaded {len(candles)} chart candles for {symbol} "
+                f"({args.exchange}, {interval})."
+            )
     except (RuntimeError, KeyError, TypeError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    print(
-        f"Loaded {len(candles)} chart candles for {symbol} "
-        f"({args.exchange}, {args.interval})."
-    )
-    plot_candles(
-        candles,
+    plot_timeframes(
+        timeframes,
         symbol,
         args.exchange,
-        args.interval,
         args.output,
     )
     return 0

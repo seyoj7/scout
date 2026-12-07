@@ -42,6 +42,14 @@ python plotting.py --exchange binance --symbol ETHUSDT --interval 4h --limit 300
 python plotting.py --exchange hype --symbol BTCUSDT --interval 1h --limit 200
 ```
 
+Open multiple timeframes together with a synchronized dotted crosshair:
+
+```bash
+python plotting.py --interval 4h 1h
+```
+
+Each timeframe appears in its own panel in one window, with `--limit` candles per panel. Charts fill each column top to bottom, with two charts per column. An unpaired final chart fills the height of its column, so three timeframes show two stacked charts on the left and one tall chart on the right. Moving the mouse over any panel shows the same time and price on all panels, where those values fall within the visible ranges. Each panel keeps its own time and price scale. You can also save all panels to one image using `--output`.
+
 Save the chart to an image instead of opening a window:
 
 ```bash
@@ -52,9 +60,12 @@ Supported interval units are minutes (`m`), hours (`h`), days (`d`), and weeks (
 
 ### Chart contents
 
+- Figures use a dark theme in the chart window and saved images.
 - Candles use teal for rising and red for falling periods.
 - The blue line is the 50-candle SMA of closing prices.
 - Price values appear on the right axis. Dates are displayed in India Standard Time (IST).
+- A dotted crosshair follows the mouse in the interactive chart window.
+- Drag the price labels on the right down to compress the candles or up to expand them. You can also scroll over the price labels to zoom the price scale. Each panel adjusts independently.
 
 ## Indicators and signal rules
 
@@ -97,6 +108,7 @@ The program does not place orders or manage positions. Exchange/API availability
 | File | Purpose |
 | --- | --- |
 | `plotting.py` | Chart command-line interface and Matplotlib chart rendering. |
+| `chart_interactions.py` | Crosshair synchronization, cached zoom redraws, and draggable price scales. |
 | `data_fetch.py` | Binance and Hyperliquid candle fetching and interval conversion. |
 | `indicators.py` | 50-period SMA calculation. |
 | `alert.py` | Continuous 4-hour monitor and Telegram message/photo delivery. |
